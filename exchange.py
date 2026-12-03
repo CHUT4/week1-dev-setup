@@ -54,10 +54,12 @@ def format_number(value, decimal_places=2):
 
 
 def count_amount_characters(value):
+    """Count digits and editable punctuation in a formatted amount."""
     return sum(character.isdigit() or character in ",-" for character in value)
 
 
 def cursor_position_for_amount(value, character_count):
+    """Map a logical amount-character count to a formatted string index."""
     if character_count == 0:
         return 0
 
@@ -71,6 +73,7 @@ def cursor_position_for_amount(value, character_count):
 
 
 def format_amount_input(_event=None):
+    """Reformat the amount field while keeping the cursor near its position."""
     raw_value = amount_entry.get()
     cursor = amount_entry.index(tk.INSERT)
     character_count = count_amount_characters(raw_value[:cursor])
@@ -85,6 +88,7 @@ def format_amount_input(_event=None):
 
 
 def read_rate_cache():
+    """Load saved exchange rates, returning an empty mapping if unavailable."""
     try:
         with RATE_CACHE_PATH.open("r", encoding="utf-8") as cache_file:
             cache = json.load(cache_file)
@@ -101,6 +105,7 @@ def read_rate_cache():
 
 
 def get_cached_rate(base, quote):
+    """Return a validated cached rate and its date for a currency pair."""
     entry = read_rate_cache().get(f"{base}-{quote}")
     if not isinstance(entry, dict):
         return None
@@ -120,6 +125,7 @@ def get_cached_rate(base, quote):
 
 
 def save_cached_rate(base, quote, rate, rate_date):
+    """Save a fetched rate for offline use and report whether it succeeded."""
     cache = read_rate_cache()
     cache[f"{base}-{quote}"] = {"rate": rate, "date": rate_date}
     try:
