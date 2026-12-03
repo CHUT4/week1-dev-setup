@@ -37,8 +37,12 @@ python exchange.py
 
 The rate is provided by the Frankfurter API and is a reference rate, not
 necessarily the rate offered by a bank or money changer. Fetching a rate
-requires an internet connection. If the request fails, the application shows a
-warning and you can enter a rate manually.
+requires an internet connection. Each successfully fetched rate is saved in
+the user's home folder for offline use. If a later request fails, the
+application offers the saved rate for that currency direction and shows its
+date; cached rates may be outdated. If no saved rate is available, you can
+enter a rate manually. An existing rate is kept unless you confirm replacing it
+with a cached one.
 
 The amount must be zero or greater, and the exchange rate must be a positive
 number. Use a comma for decimal places in the amount and a dot for decimal

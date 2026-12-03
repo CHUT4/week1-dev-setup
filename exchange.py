@@ -1,5 +1,6 @@
 import json
 import math
+from pathlib import Path
 import tkinter as tk
 from tkinter import messagebox
 import urllib.error
@@ -8,6 +9,7 @@ import urllib.request
 
 API_LATEST_URL = "https://api.frankfurter.dev/v1/latest"
 API_TIMEOUT_SECONDS = 8
+RATE_CACHE_PATH = Path.home() / ".idr_krw_exchange_rates.json"
 
 
 def format_amount_text(value):
@@ -82,6 +84,53 @@ def format_amount_input(_event=None):
         )
 
 
+def read_rate_cache():
+    try:
+        with RATE_CACHE_PATH.open("r", encoding="utf-8") as cache_file:
+            cache = json.load(cache_file)
+    except FileNotFoundError:
+        return {}
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"[Cache Warning] Could not read saved rates: {exc}")
+        return {}
+
+    if not isinstance(cache, dict):
+        print("[Cache Warning] Saved rates file has an invalid format.")
+        return {}
+    return cache
+
+
+def get_cached_rate(base, quote):
+    entry = read_rate_cache().get(f"{base}-{quote}")
+    if not isinstance(entry, dict):
+        return None
+
+    try:
+        rate = float(entry["rate"])
+    except (KeyError, TypeError, ValueError) as exc:
+        print(f"[Cache Warning] Saved rate for {base}-{quote} is invalid: {exc}")
+        return None
+
+    if not math.isfinite(rate) or rate <= 0:
+        print(f"[Cache Warning] Saved rate for {base}-{quote} is invalid.")
+        return None
+
+    rate_date = entry.get("date", "unknown date")
+    return rate, str(rate_date)
+
+
+def save_cached_rate(base, quote, rate, rate_date):
+    cache = read_rate_cache()
+    cache[f"{base}-{quote}"] = {"rate": rate, "date": rate_date}
+    try:
+        with RATE_CACHE_PATH.open("w", encoding="utf-8") as cache_file:
+            json.dump(cache, cache_file, indent=2)
+    except OSError as exc:
+        print(f"[Cache Warning] Could not save rate for offline use: {exc}")
+        return False
+    return True
+
+
 def fetch_exchange_rate():
     """Fetch the latest rate for the currently selected currency direction."""
     base = source_currency.get()
@@ -99,17 +148,51 @@ def fetch_exchange_rate():
             if not math.isfinite(rate) or rate <= 0:
                 raise ValueError("API returned an invalid exchange rate.")
 
+            rate_date = data.get("date", "unknown date")
+            if not isinstance(rate_date, str):
+                rate_date = "unknown date"
             rate_entry.delete(0, tk.END)
             rate_entry.insert(0, str(rate))
-            status_var.set(f"Rate updated: 1 {base} = {rate} {quote}")
+            cache_saved = save_cached_rate(base, quote, rate, rate_date)
+            status = f"Rate updated: 1 {base} = {rate} {quote} ({rate_date})"
+            if not cache_saved:
+                status += ". Offline copy could not be saved."
+            status_var.set(status)
             print(f"[API] Fetched rate: 1 {base} = {rate} {quote}")
     except (urllib.error.URLError, TimeoutError, ValueError) as exc:
-        status_var.set("Could not fetch the rate; you can enter it manually.")
         print(f"[API Warning] {exc}")
+        cached_rate = get_cached_rate(base, quote)
+        current_rate = rate_entry.get().strip()
+
+        if cached_rate is None:
+            status_var.set("Live rate unavailable; enter a rate manually.")
+            messagebox.showwarning(
+                "API Warning",
+                f"Could not fetch the {base} to {quote} rate ({exc}), and no saved "
+                "rate is available. Please enter the exchange rate manually."
+            )
+            return
+
+        saved_rate, rate_date = cached_rate
+        if current_rate and not messagebox.askyesno(
+            "Saved Rate Available",
+            f"The live rate could not be fetched. A saved rate from {rate_date} "
+            f"is available (1 {base} = {saved_rate} {quote}). It may be outdated "
+            "and will replace the rate currently in the field. Use it?"
+        ):
+            status_var.set("Live rate unavailable; the current rate was kept.")
+            return
+
+        rate_entry.delete(0, tk.END)
+        rate_entry.insert(0, str(saved_rate))
+        status_var.set(
+            f"Using saved rate from {rate_date}: 1 {base} = {saved_rate} {quote}. "
+            "It may be outdated."
+        )
         messagebox.showwarning(
-            "API Warning",
-            f"Could not fetch the {base} to {quote} rate ({exc}). "
-            "Please enter the exchange rate manually."
+            "Using Saved Rate",
+            f"The live rate could not be fetched ({exc}). Loaded the saved rate "
+            f"from {rate_date}; it may be outdated. You can edit it manually."
         )
 
 
@@ -218,7 +301,8 @@ def show_help():
         "3. Click Convert to see the result.\n\n"
         "Use Switch Direction to reverse the currencies, and Clear All "
         "to reset the fields. Fetch a new rate after switching for the "
-        "latest rate in that direction."
+        "latest rate in that direction. If fetching fails, a saved rate may "
+        "be offered; check its date because it may be outdated."
     )
 
 
