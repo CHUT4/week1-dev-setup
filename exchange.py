@@ -6,6 +6,10 @@ import urllib.error
 import urllib.request
 
 
+API_LATEST_URL = "https://api.frankfurter.dev/v1/latest"
+API_TIMEOUT_SECONDS = 8
+
+
 def format_amount_text(value):
     """Format an amount with Indonesian thousands and decimal separators."""
     cleaned = []
@@ -36,45 +40,55 @@ def format_amount_text(value):
     return formatted
 
 
+def parse_localized_amount(value):
+    """Convert an amount formatted with Indonesian separators to a float."""
+    return float(value.replace(".", "").replace(",", "."))
+
+
 def format_number(value, decimal_places=2):
     """Format a number using Indonesian separators."""
     formatted = f"{value:,.{decimal_places}f}"
-    return formatted.replace(",", "TEMP").replace(".", ",").replace("TEMP", ".")
+    return formatted.translate(str.maketrans({",": ".", ".": ","}))
 
 
-def format_amount_input(event=None):
+def count_amount_characters(value):
+    return sum(character.isdigit() or character in ",-" for character in value)
+
+
+def cursor_position_for_amount(value, character_count):
+    if character_count == 0:
+        return 0
+
+    characters_seen = 0
+    for index, character in enumerate(value):
+        if character.isdigit() or character in ",-":
+            characters_seen += 1
+        if characters_seen >= character_count:
+            return index + 1
+    return len(value)
+
+
+def format_amount_input(_event=None):
     raw_value = amount_entry.get()
     cursor = amount_entry.index(tk.INSERT)
-    characters_before_cursor = sum(
-        character.isdigit() or character in ",-"
-        for character in raw_value[:cursor]
-    )
+    character_count = count_amount_characters(raw_value[:cursor])
     formatted_value = format_amount_text(raw_value)
 
     if formatted_value != raw_value:
         amount_entry.delete(0, tk.END)
         amount_entry.insert(0, formatted_value)
-        cursor_position = 0
-        if characters_before_cursor:
-            characters_seen = 0
-            for index, character in enumerate(formatted_value):
-                if character.isdigit() or character in ",-":
-                    characters_seen += 1
-                cursor_position = index + 1
-                if characters_seen >= characters_before_cursor:
-                    break
-            else:
-                cursor_position = len(formatted_value)
-        amount_entry.icursor(cursor_position)
+        amount_entry.icursor(
+            cursor_position_for_amount(formatted_value, character_count)
+        )
 
 
 def fetch_exchange_rate():
     """Fetch the latest rate for the currently selected currency direction."""
     base = source_currency.get()
     quote = target_currency.get()
-    url = f"https://api.frankfurter.dev/v1/latest?from={base}&to={quote}"
+    url = f"{API_LATEST_URL}?from={base}&to={quote}"
     try:
-        with urllib.request.urlopen(url, timeout=8) as response:
+        with urllib.request.urlopen(url, timeout=API_TIMEOUT_SECONDS) as response:
             data = json.loads(response.read().decode("utf-8"))
             if not isinstance(data, dict) or not isinstance(data.get("rates"), dict):
                 raise ValueError("Unexpected API response format.")
@@ -155,7 +169,7 @@ def convert_currency():
         return
 
     try:
-        amount = float(raw_amount.replace(".", "").replace(",", "."))
+        amount = parse_localized_amount(raw_amount)
         rate = float(raw_rate)
     except ValueError:
         messagebox.showerror(
