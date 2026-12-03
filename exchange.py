@@ -205,17 +205,34 @@ def clear_all():
     status_var.set("Ready.")
 
 
+def show_help():
+    """Explain the controls and number formats to the user."""
+    base = source_currency.get()
+    quote = target_currency.get()
+    messagebox.showinfo(
+        "How to Use",
+        f"1. Enter the amount in {base}. It is formatted automatically; "
+        "use a comma for decimals (for example, 1.000,50).\n\n"
+        f"2. Click Fetch Rate (API), or enter the rate manually. "
+        f"The rate means 1 {base} equals the entered amount of {quote}.\n\n"
+        "3. Click Convert to see the result.\n\n"
+        "Use Switch Direction to reverse the currencies, and Clear All "
+        "to reset the fields. Fetch a new rate after switching for the "
+        "latest rate in that direction."
+    )
+
+
 root = tk.Tk()
 root.title("IDR to KRW Exchange Calculator")
 root.configure(bg="#e6e5e5")
-root.geometry("620x340")
+root.geometry("620x380")
 
 source_currency = tk.StringVar(root, value="IDR")
 target_currency = tk.StringVar(root, value="KRW")
 result_var = tk.StringVar(root, value="")
 status_var = tk.StringVar(
     root,
-    value="Enter an amount and rate, or fetch the latest rate from the API."
+    value="Enter an amount, fetch or enter a rate, then click Convert. Use How to Use for help."
 )
 
 tk.Label(
@@ -311,12 +328,23 @@ tk.Button(
     command=clear_all
 ).pack(side="left")
 
+tk.Button(
+    root,
+    text="How to Use",
+    font=("Arial", 9, "bold"),
+    bg="#4a5568",
+    fg="white",
+    padx=10,
+    pady=3,
+    command=show_help
+).grid(row=5, column=0, columnspan=2, padx=20, pady=(0, 4), sticky="w")
+
 tk.Label(
     root,
     textvariable=status_var,
     font=("Arial", 9),
     bg="#e6e5e5",
     fg="#333333"
-).grid(row=5, column=0, columnspan=2, padx=20, pady=(4, 0), sticky="w")
+).grid(row=6, column=0, columnspan=2, padx=20, pady=(4, 0), sticky="w")
 
 root.mainloop()
