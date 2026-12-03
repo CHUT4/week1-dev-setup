@@ -39,12 +39,24 @@ python exchange.py
 The rate is provided by the Frankfurter API and is a reference rate, not
 necessarily the rate offered by a bank or money changer. Fetching a rate
 requires an internet connection. Each successfully fetched rate is saved in
-the user's home folder for offline use, and the application reports if saving
-that copy fails. If a later request fails, the application offers the saved
-rate for that currency direction and shows its date; cached rates may be
-outdated. If no saved rate is available, you can enter a rate manually. An
-existing rate is kept unless you confirm replacing it with a cached one.
+the user's home folder in `.idr_krw_exchange_rates.json` for offline use. If a
+later request fails, the application automatically loads the saved rate for
+that currency direction and shows its date; cached rates may be outdated. If no
+saved rate is available, enter a rate manually. The status line reports whether
+the live rate, cached rate, or manual input is in use, and if saving a fetched
+rate for offline use fails.
 
-The amount must be zero or greater, and the exchange rate must be a positive
-number. Use a comma for decimal places in the amount and a dot for decimal
-places in a manually entered rate.
+Conversion input and validation:
+
+- Both the amount and exchange rate are required. The amount uses Indonesian
+   separators (for example, `1.000,50`); a manually entered rate uses a dot for
+   its decimal separator.
+- The amount may be zero but cannot be negative. The rate must be a finite
+   number greater than zero. Invalid formats and out-of-range values show an
+   error dialog and a status message; no conversion is performed.
+- When switching direction, the current rate is inverted if valid. Fetch a
+   fresh rate afterward for the latest reference rate in the new direction.
+- If the API is unreachable, times out, returns invalid data, or no cached rate
+   exists, enter a rate manually. A missing, unreadable, or invalid cache cannot
+   provide an offline rate; the application logs cache read warnings to the
+   console.

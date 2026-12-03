@@ -168,7 +168,6 @@ def fetch_exchange_rate():
     except (urllib.error.URLError, TimeoutError, ValueError) as exc:
         print(f"[API Warning] {exc}")
         cached_rate = get_cached_rate(base, quote)
-        current_rate = rate_entry.get().strip()
 
         if cached_rate is None:
             status_var.set("Live rate unavailable; enter a rate manually.")
@@ -180,25 +179,11 @@ def fetch_exchange_rate():
             return
 
         saved_rate, rate_date = cached_rate
-        if current_rate and not messagebox.askyesno(
-            "Saved Rate Available",
-            f"The live rate could not be fetched. A saved rate from {rate_date} "
-            f"is available (1 {base} = {saved_rate} {quote}). It may be outdated "
-            "and will replace the rate currently in the field. Use it?"
-        ):
-            status_var.set("Live rate unavailable; the current rate was kept.")
-            return
-
         rate_entry.delete(0, tk.END)
         rate_entry.insert(0, str(saved_rate))
         status_var.set(
             f"Using saved rate from {rate_date}: 1 {base} = {saved_rate} {quote}. "
             "It may be outdated."
-        )
-        messagebox.showwarning(
-            "Using Saved Rate",
-            f"The live rate could not be fetched ({exc}). Loaded the saved rate "
-            f"from {rate_date}; it may be outdated. You can edit it manually."
         )
 
 
@@ -251,6 +236,7 @@ def convert_currency():
     raw_rate = rate_entry.get().strip()
 
     if not raw_amount or not raw_rate:
+        status_var.set("Enter both an amount and an exchange rate to convert.")
         messagebox.showinfo(
             "Missing Input",
             "Please enter both an amount and an exchange rate."
@@ -261,16 +247,20 @@ def convert_currency():
         amount = parse_localized_amount(raw_amount)
         rate = float(raw_rate)
     except ValueError:
+        status_var.set("Invalid input: check the amount and exchange rate formats.")
         messagebox.showerror(
             "Invalid Input",
-            "Amount and exchange rate must be valid numbers."
+            "Amount must use Indonesian separators and the exchange rate must "
+            "be a number."
         )
         return
 
     if not math.isfinite(amount) or not math.isfinite(rate) or amount < 0 or rate <= 0:
+        status_var.set("Invalid value: amount must be non-negative and rate must be positive.")
         messagebox.showerror(
             "Invalid Value",
-            "Amount cannot be negative and rate must be greater than 0."
+            "Amount must be finite and cannot be negative; the exchange rate "
+            "must be finite and greater than 0."
         )
         return
 
